@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#fff0f5">
+<title>Memo Fun! 🌈</title>
+<style>
+  :root { --ink:#493d62; --pink:#ff8fb1; --purple:#a995ff; --yellow:#ffda79; --mint:#9ce7d0; }
+  * { box-sizing:border-box; }
+  body {
+    margin:0; min-height:100vh; padding:22px 14px 34px;
+    font-family: ui-rounded, "Trebuchet MS", system-ui, sans-serif; color:var(--ink);
+    background: radial-gradient(circle at 10% 10%, #ffe1ec 0 10%, transparent 28%),
+                radial-gradient(circle at 90% 15%, #e4ddff 0 10%, transparent 27%),
+                linear-gradient(135deg,#fff9df,#e8fff7);
+  }
+  .wrap { width:min(100%,520px); margin:auto; }
+  header { text-align:center; margin:5px 0 17px; }
+  .sparkle { font-size:25px; letter-spacing:8px; }
+  h1 { margin:4px 0; font-size:clamp(2.1rem,9vw,3.2rem); line-height:1; color:#8c6be8; text-shadow:3px 3px 0 #fff; }
+  .subtitle { margin:10px 0 0; font-weight:700; color:#786b8d; }
+  .panel {
+    background:rgba(255,255,255,.82); border:3px solid white; border-radius:24px;
+    padding:14px; box-shadow:0 9px 0 rgba(143,117,190,.12),0 14px 28px rgba(92,75,126,.09);
+  }
+  .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:14px; }
+  .stat { text-align:center; border-radius:16px; padding:9px 4px; background:#fff0f5; }
+  .stat:nth-child(2){background:#f0edff}.stat:nth-child(3){background:#e8fbf4}
+  .stat small { display:block; font-size:.72rem; font-weight:800; opacity:.72; }
+  .stat strong { display:block; font-size:1.25rem; margin-top:2px; }
+  .grid { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+  .card {
+    border:0; padding:0; aspect-ratio: .82; border-radius:17px; cursor:pointer;
+    background:transparent; perspective:700px; -webkit-tap-highlight-color:transparent;
+  }
+  .card-inner { position:relative; width:100%; height:100%; transition:transform .42s; transform-style:preserve-3d; }
+  .card.flipped .card-inner,.card.matched .card-inner { transform:rotateY(180deg); }
+  .face {
+    position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    border-radius:17px; backface-visibility:hidden; -webkit-backface-visibility:hidden;
+    box-shadow:0 4px 0 rgba(91,68,130,.13); border:3px solid white;
+  }
+  .back { background:linear-gradient(145deg,#ff9dbb,#ffbfd0); color:white; font-size:clamp(1.6rem,8vw,2.5rem); }
+  .back::after { content:"✿"; text-shadow:2px 3px 0 #ee79a0; }
+  .front { transform:rotateY(180deg); background:linear-gradient(145deg,#fff,#fff8e9); font-size:clamp(2rem,10vw,3.1rem); }
+  .card.matched .front { background:#e4fff4; border-color:#9ce7d0; }
+  .card:focus-visible { outline:4px solid #8067db; outline-offset:3px; }
+  .controls { display:flex; gap:9px; margin-top:15px; }
+  button.action {
+    flex:1; border:0; border-radius:15px; padding:13px 10px; font:inherit; font-weight:900;
+    color:#fff; background:#9278eb; box-shadow:0 4px 0 #745ac9; cursor:pointer;
+  }
+  button.action.secondary { background:#ff9bb8; box-shadow:0 4px 0 #e8799c; }
+  button.action:active { transform:translateY(3px); box-shadow:0 1px 0 #745ac9; }
+  .hint { text-align:center; font-size:.88rem; font-weight:700; color:#81758f; margin:14px 4px 2px; }
+  .message { display:none; margin-top:14px; padding:14px; text-align:center; border-radius:17px; background:#fff4c9; font-weight:800; }
+  .message.show { display:block; animation:pop .35s ease; }
+  @keyframes pop { from{transform:scale(.92);opacity:0} to{transform:scale(1);opacity:1} }
+  footer { text-align:center; font-size:.78rem; color:#988ca7; margin-top:19px; font-weight:700; }
+  @media (max-width:360px) { .grid{gap:7px}.panel{padding:10px}.face{border-radius:13px}.card{border-radius:13px} }
+  @media (prefers-reduced-motion:reduce) { *,*::before,*::after{transition:none!important;animation:none!important} }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <div class="sparkle">✨ 🌸 ✨</div>
+    <h1>MEMO FUN!</h1>
+    <p class="subtitle">Temukan pasangan gambar yang sama 💗</p>
+  </header>
+
+  <section class="panel" aria-label="Permainan memory card">
+    <div class="stats">
+      <div class="stat"><small>⏱ WAKTU</small><strong id="time">00:00</strong></div>
+      <div class="stat"><small>👆 PERCOBAAN</small><strong id="moves">0</strong></div>
+      <div class="stat"><small>⭐ PASANGAN</small><strong id="pairs">0/6</strong></div>
+    </div>
+    <div class="grid" id="grid" aria-label="12 kartu memory"></div>
+    <div class="message" id="message" role="status" aria-live="polite"></div>
+    <div class="controls">
+      <button class="action" id="restart">🔄 Main Lagi</button>
+      <button class="action secondary" id="hint">💡 Petunjuk</button>
+    </div>
+    <p class="hint" id="hintText">Ketuk dua kartu untuk membuka gambarnya!</p>
+  </section>
+  <footer>Dibuat dengan 💖 untuk bersenang-senang</footer>
+</main>
+<script>
+(() => {
+  const symbols = ["🐱","🐼","🐸","🦊","🐰","🐻"];
+  const grid = document.getElementById("grid");
+  const timeEl = document.getElementById("time");
+  const movesEl = document.getElementById("moves");
+  const pairsEl = document.getElementById("pairs");
+  const message = document.getElementById("message");
+  const hintText = document.getElementById("hintText");
+  let first = null, second = null, lock = false, moves = 0, matched = 0;
+  let seconds = 0, timer = null, started = false, hintTimer = null;
+
+  const shuffle = arr => {
+    for (let i=arr.length-1;i>0;i--) {
+      const j=Math.floor(Math.random()*(i+1));
+      [arr[i],arr[j]]=[arr[j],arr[i]];
+    }
+    return arr;
+  };
+  const formatTime = n => String(Math.floor(n/60)).padStart(2,"0")+":"+String(n%60).padStart(2,"0");
+
+  function startClock() {
+    if (started) return;
+    started = true;
+    timer = setInterval(() => { seconds++; timeEl.textContent = formatTime(seconds); }, 1000);
+  }
+  function updateStats() {
+    movesEl.textContent = moves;
+    pairsEl.textContent = matched + "/6";
+  }
+  function makeCard(symbol, index) {
+    const card = document.createElement("button");
+    card.className = "card";
+    card.type = "button";
+    card.setAttribute("aria-label", "Kartu tertutup");
+    card.dataset.symbol = symbol;
+    card.innerHTML = '<span class="card-inner"><span class="face back"></span><span class="face front"></span></span>';
+    card.querySelector(".front").textContent = symbol;
+    card.addEventListener("click", () => flip(card));
+    return card;
+  }
+  function flip(card) {
+    if (lock || card.classList.contains("flipped") || card.classList.contains("matched")) return;
+    startClock();
+    card.classList.add("flipped");
+    card.setAttribute("aria-label", "Kartu " + card.dataset.symbol);
+    if (!first) { first = card; return; }
+    second = card;
+    moves++;
+    updateStats();
+    if (first.dataset.symbol === second.dataset.symbol) {
+      first.classList.add("matched");
+      second.classList.add("matched");
+      first.disabled = true;
+      second.disabled = true;
+      matched++;
+      first = second = null;
+      updateStats();
+      if (matched === 6) win();
+    } else {
+      lock = true;
+      setTimeout(() => {
+        [first,second].forEach(c => {
+          c.classList.remove("flipped");
+          c.setAttribute("aria-label","Kartu tertutup");
+        });
+        first = second = null;
+        lock = false;
+      }, 850);
+    }
+  }
+  function win() {
+    clearInterval(timer);
+    message.innerHTML = `🎉 Yeay, kamu menang!<br>Kamu menemukan semua pasangan dalam <b>${formatTime(seconds)}</b> dengan <b>${moves}</b> percobaan. Hebat! 💖`;
+    message.classList.add("show");
+    hintText.textContent = "Kamu memang jago mengingat! 🌟";
+  }
+  function newGame() {
+    clearInterval(timer);
+    clearTimeout(hintTimer);
+    first = second = null; lock = false; moves = matched = seconds = 0; started = false;
+    timeEl.textContent = "00:00"; message.classList.remove("show"); message.textContent = "";
+    hintText.textContent = "Ketuk dua kartu untuk membuka gambarnya!";
+    updateStats();
+    grid.innerHTML = "";
+    shuffle([...symbols,...symbols]).forEach((symbol,index) => grid.appendChild(makeCard(symbol,index)));
+  }
+  document.getElementById("restart").addEventListener("click",newGame);
+  document.getElementById("hint").addEventListener("click",() => {
+    if (matched === 6) return;
+    hintText.textContent = "💡 Ingat posisi gambar yang terbuka, lalu cari pasangannya!";
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(() => hintText.textContent = "Ketuk dua kartu untuk membuka gambarnya!", 2600);
+  });
+  newGame();
+})();
+</script>
+</body>
+</html>
